@@ -31,7 +31,12 @@ if TYPE_CHECKING:
     from e2e_playwright.conftest import AsyncSubprocess, ImageCompareFunction
 
 
-@pytest.fixture(scope="module", autouse=True)
+# Function-scoped (NOT module-scoped): the end-to-end test below performs a
+# REAL install into this temp HOME. With a shared server, that install would
+# leak into sibling tests/browsers landing on the same xdist worker — the server
+# stops recommending the nudge, so a later test finds no toast/callout and fails.
+# A fresh server + temp HOME per test keeps every test hermetic.
+@pytest.fixture(autouse=True)
 def app_server(
     app_port: int,
     request: pytest.FixtureRequest,
@@ -132,13 +137,18 @@ def test_skills_install_callout_shows_in_one_error_box(
     assert_snapshot(callout, name="skills_install_callout-idle")
 
 
+# The install flow is a backend operation (BackendOperationClient →
+# InstallSkillsHandler) and is browser-agnostic, so exercise the real install
+# once on chromium rather than redundantly across every browser.
+@pytest.mark.only_browser("chromium")
 def test_skills_install_callout_installs_end_to_end(app: Page) -> None:
     """Clicking Install runs the real InstallSkillsHandler against the temp
     project and the callout confirms success — the full callout → backend →
     install chain, not a mock.
 
-    Runs after the render test (and mutates the temp project by installing the
-    skills), so it is intentionally the last test in this module.
+    Its function-scoped ``app_server`` gives it a fresh, skills-not-installed
+    HOME, so the real install stays hermetic and can't suppress the nudge for
+    any other test.
     """
     # Dismiss the proactive toast so the mutually-exclusive callout appears.
     _dismiss_proactive_toast(app)
