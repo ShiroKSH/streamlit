@@ -127,10 +127,20 @@ export function useSkillsCalloutSlot(eligible: boolean): boolean {
     }
   }, [eligible, ownsSlot, claimCallout])
 
-  // Free the slot only on unmount.
+  // Free the slot when the owning error box unmounts, and reset `ownsSlot` so a
+  // remount re-runs the claim effect and re-acquires the slot. This matters
+  // under React StrictMode's dev-only mount/unmount/mount double-invoke: the
+  // cleanup releases the shared slot (ref → null), and without resetting
+  // `ownsSlot` the remount's claim effect would early-return on a stale
+  // `ownsSlot === true` while the slot sits free — letting a sibling error box
+  // also claim it and render a second callout. On a real unmount the state
+  // update is a harmless no-op.
   useEffect(() => {
     const token = tokenRef.current as symbol
-    return () => releaseCallout(token)
+    return () => {
+      releaseCallout(token)
+      setOwnsSlot(false)
+    }
   }, [releaseCallout])
 
   return ownsSlot

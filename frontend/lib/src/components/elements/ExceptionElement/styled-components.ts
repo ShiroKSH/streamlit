@@ -77,6 +77,16 @@ export const StyledSkillsInstallCallout = styled.div(({ theme }) => ({
   color: "inherit",
 }))
 
+/**
+ * Wraps the callout's decorative sparkle/status icon so it is hidden from the
+ * `role="status"` / `aria-live` region — otherwise the Material ligature (e.g.
+ * "auto_awesome") would be announced as text before the message. `display:
+ * contents` keeps the icon a direct flex child, so this adds no layout box.
+ */
+export const StyledSkillsInstallCalloutIcon = styled.span({
+  display: "contents",
+})
+
 export const StyledSkillsInstallCalloutText = styled.div({
   // Don't grow: the action sits directly after the copy (per the design pass),
   // not pushed to the far edge like the right-aligned Copy / Ask links.

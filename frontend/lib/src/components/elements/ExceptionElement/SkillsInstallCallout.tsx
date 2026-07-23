@@ -29,6 +29,7 @@ import { useEmotionTheme } from "~lib/hooks/useEmotionTheme"
 import {
   StyledSkillsInstallCallout,
   StyledSkillsInstallCalloutButton,
+  StyledSkillsInstallCalloutIcon,
   StyledSkillsInstallCalloutText,
 } from "./styled-components"
 
@@ -141,7 +142,9 @@ function SkillsInstallCallout({
       role="status"
       aria-live="polite"
     >
-      <DynamicIcon iconValue={iconValue} size="base" color={iconColor} />
+      <StyledSkillsInstallCalloutIcon aria-hidden="true">
+        <DynamicIcon iconValue={iconValue} size="base" color={iconColor} />
+      </StyledSkillsInstallCalloutIcon>
       <StyledSkillsInstallCalloutText>
         {message}
       </StyledSkillsInstallCalloutText>

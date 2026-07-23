@@ -1644,7 +1644,17 @@ export class App extends PureComponent<Props, State> {
         // Within this session the server won't re-run detection, so suppress
         // any further install offer (notably the in-error callout, which can
         // recur on every error) now that skills are installed.
-        this.setState({ skillsInstalledThisSession: true })
+        this.setState(prevState => ({
+          skillsInstalledThisSession: true,
+          // An install from the in-error callout also clears the proactive
+          // toast if it happens to be up — the two can transiently coexist via
+          // the sticky callout slot — so it can't keep advertising an install
+          // that just completed. A toast-surface install leaves showSkillsNudge
+          // alone so the toast shows its own success confirmation before
+          // self-dismissing via onClose.
+          showSkillsNudge:
+            surface === "errorCallout" ? false : prevState.showSkillsNudge,
+        }))
         return result.detail ?? undefined
       })
       .catch((error: unknown) => {
