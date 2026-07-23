@@ -351,6 +351,23 @@ export class App extends PureComponent<Props, State> {
   // the toast above — so a recurring error can't inflate the errorCallout count.
   private errorCalloutShown: boolean = false
 
+  // Session-constant part of the in-error callout's gate. `isLocalhost()`,
+  // `isEmbed()`, and `localStorageAvailable()` don't change within a session,
+  // and `localStorageAvailable()` does a synchronous write probe — so compute
+  // them once (lazily) instead of on every render. The callout gate reaches
+  // this only after `recommendSkillsInstall` short-circuits, so apps without
+  // the agent recommendation never pay for it. (The dismissal check stays
+  // per-render, since a "don't show again" can flip it mid-session.)
+  private cachedSkillsCalloutEnvEligible?: boolean
+
+  private get skillsCalloutEnvEligible(): boolean {
+    if (this.cachedSkillsCalloutEnvEligible === undefined) {
+      this.cachedSkillsCalloutEnvEligible =
+        isLocalhost() && !isEmbed() && localStorageAvailable()
+    }
+    return this.cachedSkillsCalloutEnvEligible
+  }
+
   public constructor(props: Props) {
     super(props)
 
@@ -2774,9 +2791,7 @@ export class App extends PureComponent<Props, State> {
         // install) from either surface suppresses both.
         skillsInstallEnabled={
           this.state.recommendSkillsInstall &&
-          isLocalhost() &&
-          !isEmbed() &&
-          localStorageAvailable() &&
+          this.skillsCalloutEnvEligible &&
           !this.state.skillsInstalledThisSession &&
           !isSkillsNudgeDismissed() &&
           !this.state.showSkillsNudge
