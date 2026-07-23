@@ -26,6 +26,7 @@ import SkillsInstallCallout, {
 const getProps = (
   overrides: Partial<SkillsInstallCalloutProps> = {}
 ): SkillsInstallCalloutProps => ({
+  enabled: true,
   onInstall: vi.fn().mockResolvedValue(undefined),
   onShown: vi.fn(),
   onDismiss: vi.fn(),
@@ -60,6 +61,58 @@ describe("SkillsInstallCallout", () => {
     // A re-render must not re-fire the impression.
     rerender(<SkillsInstallCallout {...getProps({ onShown })} />)
     expect(onShown).toHaveBeenCalledTimes(1)
+  })
+
+  it("dismisses itself when it becomes disabled while idle", () => {
+    const onDismiss = vi.fn()
+    const { rerender } = render(
+      <SkillsInstallCallout {...getProps({ enabled: true, onDismiss })} />
+    )
+    expect(onDismiss).not.toHaveBeenCalled()
+
+    // Eligibility is lost (toast took over / server stopped recommending /
+    // skills installed elsewhere): the idle callout removes itself.
+    rerender(
+      <SkillsInstallCallout {...getProps({ enabled: false, onDismiss })} />
+    )
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it("does not self-dismiss mid-install or during the success confirmation", async () => {
+    const user = userEvent.setup()
+    let resolveInstall: (detail?: string) => void = () => {}
+    const onInstall = vi.fn(
+      () =>
+        new Promise<string | undefined>(resolve => {
+          resolveInstall = resolve
+        })
+    )
+    const onDismiss = vi.fn()
+    const { rerender } = render(
+      <SkillsInstallCallout
+        {...getProps({ enabled: true, onInstall, onDismiss })}
+      />
+    )
+
+    await user.click(screen.getByRole("button", { name: "Install skills" }))
+    // Losing eligibility mid-install must NOT yank the in-flight action.
+    rerender(
+      <SkillsInstallCallout
+        {...getProps({ enabled: false, onInstall, onDismiss })}
+      />
+    )
+    expect(onDismiss).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveInstall("Installed to .agents/skills")
+      await Promise.resolve()
+    })
+    // The success confirmation shows and is not immediately dismissed by the
+    // disable — its own timer (not the self-dismiss) removes it.
+    expect(
+      screen.getByText(/Skills installed/, { exact: false })
+    ).toBeVisible()
+    expect(onDismiss).not.toHaveBeenCalled()
   })
 
   it("installs and shows the success confirmation", async () => {

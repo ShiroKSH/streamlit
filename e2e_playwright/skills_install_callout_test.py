@@ -119,7 +119,9 @@ def test_skills_install_callout_shows_in_one_error_box(
     expect(app.get_by_test_id("stException").filter(has=callout)).to_have_count(1)
 
     # Scoping: the plain (non-Streamlit) ValueError box gets NO callout —
-    # installing skills won't fix a bug in the developer's own logic.
+    # installing skills won't fix a bug in the developer's own logic. It renders
+    # FIRST (see the app script), so this depends on the is_streamlit_exception
+    # gate, not on the single slot already being claimed by a Streamlit error.
     expect(
         app.get_by_test_id("stException")
         .filter(has_text="user-code error")

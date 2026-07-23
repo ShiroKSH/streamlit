@@ -203,6 +203,7 @@ function ExceptionElement({
           )}
           {showSkillsCallout && (
             <SkillsInstallCallout
+              enabled={skillsCalloutEligible}
               onInstall={skillsInstall.onInstall}
               onShown={skillsInstall.onShown}
               onDismiss={handleSkillsCalloutDismiss}

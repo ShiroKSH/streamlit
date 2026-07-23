@@ -40,6 +40,15 @@ const SUCCESS_AUTO_DISMISS_MS = 2500
 
 export interface SkillsInstallCalloutProps {
   /**
+   * Whether the callout is still eligible to show. When it flips false while the
+   * callout is still idle — the mutually exclusive toast appeared, the server
+   * stopped recommending, or skills were installed (elsewhere, or by a rerun
+   * that remounted this box mid-install) — the callout dismisses itself so it
+   * can't linger with a stale CTA or coexist with the toast. A callout that is
+   * installing / succeeded / errored ignores this and finishes its transaction.
+   */
+  enabled: boolean
+  /**
    * Perform the one-click install. Resolves with an optional detail message on
    * success, rejects with an Error (user-facing message) on failure.
    */
@@ -70,6 +79,7 @@ export interface SkillsInstallCalloutProps {
  * recommending it. On failure it offers a "Retry", mirroring the nudge toast.
  */
 function SkillsInstallCallout({
+  enabled,
   onInstall,
   onShown,
   onDismiss,
@@ -98,6 +108,20 @@ function SkillsInstallCallout({
     const timeoutId = setTimeout(onDismiss, SUCCESS_AUTO_DISMISS_MS)
     return () => clearTimeout(timeoutId)
   }, [status, onDismiss])
+
+  // Dismiss an idle callout the moment it's no longer eligible. The slot is
+  // intentionally sticky (so a success/error confirmation isn't yanked
+  // mid-frame), but that stickiness must not keep an un-acted-on "Install
+  // skills" CTA on screen after `enabled` flips false — which happens when the
+  // mutually exclusive toast appears, the server stops recommending, or skills
+  // were installed (via the toast, or by a rerun remounting this box while an
+  // install was in flight). Only idle callouts self-dismiss; ones mid-install
+  // or showing a confirmation finish first.
+  useEffect(() => {
+    if (status === "idle" && !enabled) {
+      onDismiss()
+    }
+  }, [status, enabled, onDismiss])
 
   const handleInstall = useCallback(() => {
     setStatus("installing")
@@ -132,7 +156,7 @@ function SkillsInstallCallout({
   const message = isSuccess
     ? "Skills installed — your AI assistant is ready to help."
     : isError
-      ? `Couldn't install skills. ${errorMessage}`
+      ? `Couldn’t install skills. ${errorMessage}`
       : "Install Streamlit’s skills so your AI assistant can fix errors like this."
 
   return (
@@ -145,7 +169,7 @@ function SkillsInstallCallout({
       <StyledSkillsInstallCalloutIcon aria-hidden="true">
         <DynamicIcon iconValue={iconValue} size="base" color={iconColor} />
       </StyledSkillsInstallCalloutIcon>
-      <StyledSkillsInstallCalloutText>
+      <StyledSkillsInstallCalloutText $success={isSuccess}>
         {message}
       </StyledSkillsInstallCalloutText>
       {!isSuccess && (

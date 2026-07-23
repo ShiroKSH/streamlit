@@ -87,11 +87,17 @@ export const StyledSkillsInstallCalloutIcon = styled.span({
   display: "contents",
 })
 
-export const StyledSkillsInstallCalloutText = styled.div({
+export const StyledSkillsInstallCalloutText = styled.div<{
+  $success?: boolean
+}>(({ theme, $success }) => ({
   // Don't grow: the action sits directly after the copy (per the design pass),
   // not pushed to the far edge like the right-aligned Copy / Ask links.
   flex: "0 1 auto",
-})
+  // On success the confirmation text goes green to match the green check icon;
+  // otherwise it inherits the error box's tint so the callout blends in. (The
+  // success icon already uses greenColor.)
+  ...($success ? { color: theme.colors.greenColor } : {}),
+}))
 
 /**
  * The callout's action: a text link-button that inherits the error box's text

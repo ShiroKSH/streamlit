@@ -17,7 +17,6 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -32,9 +31,12 @@ import {
  * into `ExceptionElement`.
  *
  * The callout is a single Install CTA — there is no dismiss/snooze on this
- * surface. It is suppressed by `enabled` going false (after install, or after
- * the server stops recommending skills, e.g. once they're installed or the
- * user permanently dismissed the separate nudge toast).
+ * surface. Once shown it persists until it self-dismisses (after a successful
+ * install's brief confirmation) or its error box unmounts. `enabled` going
+ * false prevents a NEW callout from claiming the slot, and hides an idle
+ * callout that hasn't been acted on (e.g. once the proactive toast appears, the
+ * server stops recommending, or skills get installed) — but it never tears down
+ * a callout that is mid-confirmation.
  *
  * Consumed by:
  * @see ExceptionElement
@@ -128,14 +130,17 @@ export function useSkillsCalloutSlot(eligible: boolean): boolean {
   }, [eligible, ownsSlot, claimCallout])
 
   // Free the slot when the owning error box unmounts, and reset `ownsSlot` so a
-  // remount re-runs the claim effect and re-acquires the slot. This matters
-  // under React StrictMode's dev-only mount/unmount/mount double-invoke: the
-  // cleanup releases the shared slot (ref → null), and without resetting
-  // `ownsSlot` the remount's claim effect would early-return on a stale
-  // `ownsSlot === true` while the slot sits free — letting a sibling error box
-  // also claim it and render a second callout. On a real unmount the state
-  // update is a harmless no-op.
-  useEffect(() => {
+  // remount re-runs the claim effect and re-acquires the slot. Uses
+  // useLayoutEffect (matching the claim's phase) so that on a same-commit
+  // unmount+remount hand-off the departing instance's release runs BEFORE the
+  // arriving instance's claim — otherwise a passive-phase release would run
+  // after the new instance's layout-phase claim, the claim would see the slot
+  // still owned, and the callout would drop until a later rerun. Resetting
+  // `ownsSlot` also covers React StrictMode's dev-only mount/unmount/mount
+  // double-invoke: without it the remount's claim would early-return on a stale
+  // `ownsSlot === true` while the slot sits free, letting a sibling also claim
+  // it and render a second callout. On a real unmount the state update no-ops.
+  useLayoutEffect(() => {
     const token = tokenRef.current as symbol
     return () => {
       releaseCallout(token)

@@ -18,14 +18,15 @@ from streamlit.errors import StreamlitAPIException
 st.title("Skills install callout e2e")
 st.write("App used to e2e-test the in-error install-skills callout.")
 
-# The callout is scoped to Streamlit-raised exceptions (subclasses of
-# streamlit.errors.Error) — the class of mistake the skills can actually fix.
-# Render two of them: this exercises the single-callout dedup — both exceptions
-# render, but the install callout must appear in only one of them.
+# A plain (non-Streamlit) error must NOT get the callout — installing Streamlit
+# skills won't fix a bug in the developer's own logic. Render it FIRST (before
+# any eligible error) so the "no callout in the ValueError box" assertion
+# depends on the is_streamlit_exception gate, not on the single callout slot
+# already being claimed by an earlier Streamlit error.
+st.exception(ValueError("A user-code error the skills can't help with"))
+
+# Two Streamlit-raised exceptions (subclasses of streamlit.errors.Error) — the
+# class of mistake the skills can actually fix. Rendering two exercises the
+# single-callout dedup: both render, but the install callout appears in only one.
 st.exception(StreamlitAPIException("Something broke (first error)"))
 st.exception(StreamlitAPIException("Something else broke (second error)"))
-
-# A plain (non-Streamlit) error must NOT get the callout — installing Streamlit
-# skills won't fix a bug in the developer's own logic. It still renders as an
-# error box, so the dedup count above stays at exactly one callout.
-st.exception(ValueError("A user-code error the skills can't help with"))

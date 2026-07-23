@@ -303,5 +303,27 @@ describe("ExceptionElement Element", () => {
       rerenderWithContexts(<ExceptionElement {...getStreamlitProps()} />)
       expect(screen.getAllByTestId("stSkillsInstallCallout")).toHaveLength(1)
     })
+
+    it("dismisses an idle callout once it is no longer eligible", () => {
+      // The slot is sticky (so a success/error confirmation isn't yanked), but
+      // an idle callout must not linger after it stops being eligible — e.g. the
+      // mutually exclusive toast appears, the server stops recommending, or
+      // skills get installed elsewhere. It self-dismisses instead.
+      const { rerenderWithContexts } = renderWithContexts(
+        <ExceptionElement {...getStreamlitProps()} />,
+        {
+          libConfigContext: { showErrorLinks: SHOW_LINKS },
+          skillsInstallContext: { enabled: true },
+        }
+      )
+      expect(screen.getByTestId("stSkillsInstallCallout")).toBeVisible()
+
+      rerenderWithContexts(<ExceptionElement {...getStreamlitProps()} />, {
+        skillsInstallContext: { enabled: false },
+      })
+      expect(
+        screen.queryByTestId("stSkillsInstallCallout")
+      ).not.toBeInTheDocument()
+    })
   })
 })
