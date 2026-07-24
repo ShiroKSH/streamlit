@@ -14,14 +14,12 @@
 
 from __future__ import annotations
 
-import shutil
-from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
 from playwright.sync_api import expect
 
-from e2e_playwright.conftest import start_app_server
+from e2e_playwright.shared.skills_install_app import start_agent_home_app_server
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -42,37 +40,17 @@ def app_server(
     request: pytest.FixtureRequest,
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Generator[AsyncSubprocess, None, None]:
-    """Start the app with a temp HOME where an agent harness is present but no
-    Streamlit skills are installed, and non-headless, so the server recommends
-    the install — the precondition for the in-error callout to show.
-
-    Mirrors the ``skills_nudge_test`` setup: the app is copied into an ISOLATED
-    temp project dir (no ``.git`` / ``.agents`` / ``.claude`` / skills of its
-    own) and run from there, so the "agent present, no skills" signal comes only
-    from the temp HOME and never depends on the developer's real checkout.
+    """Start the app in a temp HOME (agent present, no skills), non-headless, so
+    the server recommends the install — the precondition for the in-error
+    callout. See ``start_agent_home_app_server`` for the shared isolation setup
+    (also used by ``skills_nudge_test``).
     """
-    home = tmp_path_factory.mktemp("skills_callout_home")
-    # An agent harness is considered "present" when its home config dir exists.
-    (home / ".claude").mkdir()
-    # Pre-seed empty credentials so non-headless startup never prompts.
-    streamlit_dir = home / ".streamlit"
-    streamlit_dir.mkdir()
-    (streamlit_dir / "credentials.toml").write_text('[general]\nemail = ""\n')
-
-    project = tmp_path_factory.mktemp("skills_callout_project")
-    assert request.module.__file__ is not None
-    source_script = request.module.__file__.replace("_test.py", ".py")
-    shutil.copy(source_script, project / "skills_install_callout.py")
-    isolated_module = SimpleNamespace(
-        __file__=str(project / "skills_install_callout_test.py")
-    )
-
-    proc = start_app_server(
+    proc = start_agent_home_app_server(
         app_port,
-        isolated_module,  # type: ignore[arg-type]
-        # Appended last so they override the headless default in conftest.
-        extra_args=["--server.headless", "false"],
-        extra_env={"HOME": str(home)},
+        request,
+        tmp_path_factory,
+        home_prefix="skills_callout_home",
+        project_prefix="skills_callout_project",
     )
     yield proc
     print(proc.terminate(), flush=True)
@@ -137,13 +115,22 @@ def test_skills_install_callout_shows_in_one_error_box(
     # Snapshot last so the functional assertions above aren't blocked by a
     # missing baseline (new snapshots get a Linux baseline via the autofix flow).
     assert_snapshot(callout, name="skills_install_callout-idle")
+    # Also snapshot the whole error box: this shows how the (left-aligned)
+    # callout at the foot reads next to the error's existing right-aligned
+    # Copy / Ask Google / Ask ChatGPT links — they sit on separate rows.
+    assert_snapshot(
+        app.get_by_test_id("stException").filter(has=callout),
+        name="skills_install_callout-in_error_box",
+    )
 
 
 # The install flow is a backend operation (BackendOperationClient →
 # InstallSkillsHandler) and is browser-agnostic, so exercise the real install
 # once on chromium rather than redundantly across every browser.
 @pytest.mark.only_browser("chromium")
-def test_skills_install_callout_installs_end_to_end(app: Page) -> None:
+def test_skills_install_callout_installs_end_to_end(
+    app: Page, assert_snapshot: ImageCompareFunction
+) -> None:
     """Clicking Install runs the real InstallSkillsHandler against the temp
     project and the callout confirms success — the full callout → backend →
     install chain, not a mock.
@@ -165,3 +152,10 @@ def test_skills_install_callout_installs_end_to_end(app: Page) -> None:
     expect(callout.get_by_text("Skills installed", exact=False)).to_be_visible(
         timeout=30000
     )
+    # Snapshot the success confirmation (green check + text) while it's up, before
+    # it auto-dismisses. Captured here rather than in the render test because only
+    # this test drives a real install through to the success state. (The failure
+    # state can't be reached deterministically in E2E — the callout only shows
+    # when skills aren't installed, and the real install then succeeds — so the
+    # error UI is covered by the SkillsInstallCallout unit test instead.)
+    assert_snapshot(callout, name="skills_install_callout-success")
