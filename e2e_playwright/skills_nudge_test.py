@@ -30,7 +30,12 @@ if TYPE_CHECKING:
     from e2e_playwright.conftest import AsyncSubprocess, ImageCompareFunction
 
 
-@pytest.fixture(scope="module", autouse=True)
+# Function-scoped (NOT module-scoped): this test permanently dismisses the nudge
+# (writing the "don't show again" marker into the temp HOME). A shared module
+# server would let that dismissal bleed across the browser-params landing on the
+# same xdist worker — a later browser would then find the nudge already
+# suppressed and fail. A fresh server + temp HOME per test keeps each isolated.
+@pytest.fixture(autouse=True)
 def app_server(
     app_port: int,
     request: pytest.FixtureRequest,
