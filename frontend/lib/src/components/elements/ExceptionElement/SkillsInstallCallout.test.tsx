@@ -63,22 +63,25 @@ describe("SkillsInstallCallout", () => {
     expect(onShown).toHaveBeenCalledTimes(1)
   })
 
-  it("dismisses itself when it becomes disabled while idle", () => {
-    const onDismiss = vi.fn()
+  it("hides while idle when disabled, and reappears when re-enabled", () => {
     const { rerender } = render(
-      <SkillsInstallCallout {...getProps({ enabled: true, onDismiss })} />
+      <SkillsInstallCallout {...getProps({ enabled: true })} />
     )
-    expect(onDismiss).not.toHaveBeenCalled()
+    expect(screen.getByTestId("stSkillsInstallCallout")).toBeVisible()
 
-    // Eligibility is lost (toast took over / server stopped recommending /
-    // skills installed elsewhere): the idle callout removes itself.
-    rerender(
-      <SkillsInstallCallout {...getProps({ enabled: false, onDismiss })} />
-    )
-    expect(onDismiss).toHaveBeenCalledTimes(1)
+    // Eligibility is lost (the toast took over / the server stopped
+    // recommending): the idle callout hides — but is NOT permanently dismissed.
+    rerender(<SkillsInstallCallout {...getProps({ enabled: false })} />)
+    expect(
+      screen.queryByTestId("stSkillsInstallCallout")
+    ).not.toBeInTheDocument()
+
+    // Eligibility returns (e.g. the toast is closed): the callout comes back.
+    rerender(<SkillsInstallCallout {...getProps({ enabled: true })} />)
+    expect(screen.getByTestId("stSkillsInstallCallout")).toBeVisible()
   })
 
-  it("does not self-dismiss mid-install or during the success confirmation", async () => {
+  it("stays visible mid-install and during the success confirmation even if disabled", async () => {
     const user = userEvent.setup()
     let resolveInstall: (detail?: string) => void = () => {}
     const onInstall = vi.fn(
@@ -87,32 +90,26 @@ describe("SkillsInstallCallout", () => {
           resolveInstall = resolve
         })
     )
-    const onDismiss = vi.fn()
     const { rerender } = render(
-      <SkillsInstallCallout
-        {...getProps({ enabled: true, onInstall, onDismiss })}
-      />
+      <SkillsInstallCallout {...getProps({ enabled: true, onInstall })} />
     )
 
     await user.click(screen.getByRole("button", { name: "Install skills" }))
-    // Losing eligibility mid-install must NOT yank the in-flight action.
+    // Losing eligibility mid-install must NOT hide the in-flight action.
     rerender(
-      <SkillsInstallCallout
-        {...getProps({ enabled: false, onInstall, onDismiss })}
-      />
+      <SkillsInstallCallout {...getProps({ enabled: false, onInstall })} />
     )
-    expect(onDismiss).not.toHaveBeenCalled()
+    expect(screen.getByTestId("stSkillsInstallCallout")).toBeVisible()
 
     await act(async () => {
       resolveInstall("Installed to .agents/skills")
       await Promise.resolve()
     })
-    // The success confirmation shows and is not immediately dismissed by the
-    // disable — its own timer (not the self-dismiss) removes it.
+    // The success confirmation still shows even though disabled — only its own
+    // timer removes it; the hide-while-idle rule doesn't touch a confirmation.
     expect(
       screen.getByText(/Skills installed/, { exact: false })
     ).toBeVisible()
-    expect(onDismiss).not.toHaveBeenCalled()
   })
 
   it("installs and shows the success confirmation", async () => {

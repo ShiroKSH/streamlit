@@ -43,9 +43,11 @@ export interface SkillsInstallCalloutProps {
    * Whether the callout is still eligible to show. When it flips false while the
    * callout is still idle — the mutually exclusive toast appeared, the server
    * stopped recommending, or skills were installed (elsewhere, or by a rerun
-   * that remounted this box mid-install) — the callout dismisses itself so it
-   * can't linger with a stale CTA or coexist with the toast. A callout that is
-   * installing / succeeded / errored ignores this and finishes its transaction.
+   * that remounted this box mid-install) — the callout hides itself so it can't
+   * linger with a stale CTA or coexist with the toast. It only HIDES (it doesn't
+   * permanently dismiss), so if eligibility returns (e.g. the toast is closed)
+   * the callout reappears. A callout that is installing / succeeded / errored
+   * ignores this and finishes its transaction.
    */
   enabled: boolean
   /**
@@ -83,7 +85,7 @@ function SkillsInstallCallout({
   onInstall,
   onShown,
   onDismiss,
-}: Readonly<SkillsInstallCalloutProps>): ReactElement {
+}: Readonly<SkillsInstallCalloutProps>): ReactElement | null {
   const theme = useEmotionTheme()
   const [status, setStatus] = useState<InstallStatus>("idle")
   const [errorMessage, setErrorMessage] = useState("")
@@ -108,20 +110,6 @@ function SkillsInstallCallout({
     const timeoutId = setTimeout(onDismiss, SUCCESS_AUTO_DISMISS_MS)
     return () => clearTimeout(timeoutId)
   }, [status, onDismiss])
-
-  // Dismiss an idle callout the moment it's no longer eligible. The slot is
-  // intentionally sticky (so a success/error confirmation isn't yanked
-  // mid-frame), but that stickiness must not keep an un-acted-on "Install
-  // skills" CTA on screen after `enabled` flips false — which happens when the
-  // mutually exclusive toast appears, the server stops recommending, or skills
-  // were installed (via the toast, or by a rerun remounting this box while an
-  // install was in flight). Only idle callouts self-dismiss; ones mid-install
-  // or showing a confirmation finish first.
-  useEffect(() => {
-    if (status === "idle" && !enabled) {
-      onDismiss()
-    }
-  }, [status, enabled, onDismiss])
 
   const handleInstall = useCallback(() => {
     setStatus("installing")
@@ -158,6 +146,16 @@ function SkillsInstallCallout({
     : isError
       ? `Couldn’t install skills. ${errorMessage}`
       : "Install Streamlit’s skills so your AI assistant can fix errors like this."
+
+  // Hide (don't permanently dismiss) an idle callout while it isn't eligible —
+  // the mutually exclusive toast is up, the server stopped recommending, or
+  // skills were installed. The slot stays claimed, so if eligibility returns
+  // (e.g. the toast is closed) the callout reappears on the same error box. A
+  // callout that is installing or showing a success/error confirmation
+  // (status !== "idle") is never hidden mid-transaction.
+  if (status === "idle" && !enabled) {
+    return null
+  }
 
   return (
     <StyledSkillsInstallCallout

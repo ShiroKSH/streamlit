@@ -304,11 +304,12 @@ describe("ExceptionElement Element", () => {
       expect(screen.getAllByTestId("stSkillsInstallCallout")).toHaveLength(1)
     })
 
-    it("dismisses an idle callout once it is no longer eligible", () => {
+    it("hides an idle callout when it loses eligibility, and restores it when eligible again", () => {
       // The slot is sticky (so a success/error confirmation isn't yanked), but
-      // an idle callout must not linger after it stops being eligible — e.g. the
-      // mutually exclusive toast appears, the server stops recommending, or
-      // skills get installed elsewhere. It self-dismisses instead.
+      // an idle callout must not linger — or coexist with the toast — after it
+      // stops being eligible. It HIDES rather than permanently dismissing, so
+      // when eligibility returns (e.g. the toast is closed) it comes back on the
+      // same error box.
       const { rerenderWithContexts } = renderWithContexts(
         <ExceptionElement {...getStreamlitProps()} />,
         {
@@ -318,12 +319,19 @@ describe("ExceptionElement Element", () => {
       )
       expect(screen.getByTestId("stSkillsInstallCallout")).toBeVisible()
 
+      // Toast takes over (enabled → false): the idle callout hides.
       rerenderWithContexts(<ExceptionElement {...getStreamlitProps()} />, {
         skillsInstallContext: { enabled: false },
       })
       expect(
         screen.queryByTestId("stSkillsInstallCallout")
       ).not.toBeInTheDocument()
+
+      // Toast closed (enabled → true again): it reappears on the same error box.
+      rerenderWithContexts(<ExceptionElement {...getStreamlitProps()} />, {
+        skillsInstallContext: { enabled: true },
+      })
+      expect(screen.getByTestId("stSkillsInstallCallout")).toBeVisible()
     })
   })
 })
