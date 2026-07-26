@@ -20,7 +20,6 @@ import {
   memo,
   ReactElement,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useMemo,
@@ -35,7 +34,6 @@ import {
   CalendarGridBody,
   CalendarGridHeader,
   DateField,
-  DateFieldStateContext,
   I18nProvider,
 } from "react-aria-components"
 import { useDatePickerState } from "react-stately"
@@ -55,8 +53,8 @@ import {
   isValidSegmentValue,
   parsePartialSegmentPaste,
   parsePastedDate,
-  reorderSegments,
 } from "./dateInputUtils"
+import { ReorderedDateSegments } from "./ReorderedDateSegments"
 import {
   StyledCalendarCell,
   StyledCalendarGrid,
@@ -66,9 +64,7 @@ import {
   StyledClearButton,
   StyledDateField,
   StyledDateFieldContainer,
-  StyledDateFieldInput,
   StyledDateInputWrapper,
-  StyledDateSegment,
   StyledErrorIconContainer,
   StyledVisuallyHidden,
 } from "./styled-components"
@@ -104,7 +100,7 @@ interface SingleDateInputProps {
   locale: string
   firstDayOfWeek: RACFirstDayOfWeek
   isInSidebar: boolean
-  focusedValue: CalendarDate | null
+  focusedValue: CalendarDate
   onFocusChange: (value: CalendarDate) => void
   /** Called when popover closes (outside click, Escape, or date selection).
    * Parent uses this to revert to default if the field was left empty or
@@ -410,7 +406,7 @@ function SingleDateInput({
                 minValue={minDate}
                 maxValue={maxDate}
                 firstDayOfWeek={firstDayOfWeek}
-                focusedValue={focusedValue ?? undefined}
+                focusedValue={focusedValue}
                 onFocusChange={onFocusChange}
               >
                 <CalendarPopoverHeader />

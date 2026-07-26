@@ -378,24 +378,26 @@ def get_date_input(locator: Locator | Page, label: str | re.Pattern[str]) -> Loc
 
 
 def type_date(date_input_field: Locator, *parts: str) -> None:
-    """Type digits into a single-mode DateInput's segments, on-screen order.
+    """Type digits into a DateInput's segments, on-screen order.
 
-    Single-mode `st.date_input` renders its typed field as a sequence of
-    `role="spinbutton"` segments (year/month/day, React Aria `DateField`)
-    rather than a single free-text `<input>`, so values must be typed
-    segment-by-segment. Range-mode `date_input` still uses a plain `<input>`
-    (BaseWeb) and should keep using `.fill()`/`.type()` directly.
+    `st.date_input` renders its typed field(s) as a sequence of
+    `role="spinbutton"` segments (React Aria `DateField`) rather than a
+    single free-text `<input>`, so values must be typed segment-by-segment.
 
     Parameters
     ----------
     date_input_field : Locator
-        The `stDateInputField` locator (the segmented field container) for a
-        single-date, non-range `date_input`.
+        The `stDateInputField` locator (the segmented field container). For
+        a single-date `date_input` this contains one `DateField`'s segments;
+        for a range `date_input` it contains both the start and end
+        `DateField`s' segments concatenated in DOM order (start first).
 
     *parts : str
         Digit strings for each segment, in the same left-to-right order the
         segments are rendered in (which follows the widget's `format`), e.g.
-        ``type_date(field, "1970", "01", "02")`` for a `YYYY/MM/DD` field.
+        ``type_date(field, "1970", "01", "02")`` for a `YYYY/MM/DD` field, or
+        ``type_date(field, "2019", "07", "06", "2019", "07", "08")`` to type
+        both the start and end dates of a `YYYY/MM/DD` range field in one call.
     """
     spinbuttons = date_input_field.get_by_role("spinbutton")
     for i, part in enumerate(parts):
