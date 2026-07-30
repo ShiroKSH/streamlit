@@ -27,6 +27,9 @@ def convert_data_to_bytes_and_infer_mime(
     if isinstance(data, str):
         data_as_bytes = data.encode()
         inferred_mime_type = "text/plain"
+    elif isinstance(data, io.StringIO):
+        data_as_bytes = data.getvalue().encode()
+        inferred_mime_type = "text/plain"
     elif isinstance(data, io.TextIOWrapper):
         string_data = data.read()
         data_as_bytes = string_data.encode()

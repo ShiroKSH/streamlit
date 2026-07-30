@@ -55,6 +55,19 @@ class ConvertDataToBytesAndInferMimeTest(unittest.TestCase):
             except FileNotFoundError:
                 pass
 
+    def test_string_io_is_converted_to_bytes_and_text_plain(self) -> None:
+        """io.StringIO is read fully and inferred as text/plain."""
+        content = "Line 1\nLine 2"
+        string_io = io.StringIO(content)
+        string_io.read(4)
+
+        data_as_bytes, mime = convert_data_to_bytes_and_infer_mime(
+            string_io, unsupported_error=RuntimeError("unsupported")
+        )
+
+        assert data_as_bytes == content.encode()
+        assert mime == "text/plain"
+
     def test_bytes_passthrough_and_octet_stream(self):
         """Bytes are returned as-is, with application/octet-stream."""
         payload = b"\x00\x01\x02"
